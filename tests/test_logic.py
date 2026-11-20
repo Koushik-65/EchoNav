@@ -150,17 +150,30 @@ int main() {
     Serial.input={'M'}; handleCommands();
     assert(motorsArmed);
 
-    // With no fresh readings, enabled alerts give a distinct unknown pattern.
+    // UNKNOWN stays honest, but notification occurs only once per enable.
     for(auto &range:sonar) range=Range{};
     frontTof=Range{};
     updateHaptics(5000);
-    assert(mockDuty[2]==180 && mockDuty[3]==180);
-    updateHaptics(5080);
     assert(mockDuty[2]==0 && mockDuty[3]==0);
-    updateHaptics(5160);
-    assert(mockDuty[2]==180 && mockDuty[3]==180);
+    updateHaptics(5999); assert(mockDuty[2]==0);
+    updateHaptics(6000); assert(mockDuty[2]==180 && mockDuty[3]==180);
+    updateHaptics(6080); assert(mockDuty[2]==0);
+    updateHaptics(6160); assert(mockDuty[2]==180);
+    updateHaptics(6240); assert(mockDuty[2]==0);
+    updateHaptics(10000); assert(mockDuty[2]==0 && mockDuty[3]==0);
+    assert(sideAlert(LEFT,10000)==UNKNOWN);
+    record(frontTof,1500,10010); record(sonar[LEFT],1500,10010);
+    updateHaptics(10010); assert(sideAlert(LEFT,10010)==QUIET);
+    updateHaptics(14000); updateHaptics(15000);
+    assert(mockDuty[2]==0); // Returning UNKNOWN must not repeat the notice.
+    record(frontTof,300,15010); updateHaptics(15010);
+    assert(mockDuty[2]==180 && mockDuty[3]==180); // Real urgency still works.
+    Serial.input={'X','M'}; handleCommands();
+    frontTof=Range{};
+    updateHaptics(16000); updateHaptics(17000);
+    assert(mockDuty[2]==180); // Explicit disable/enable rearms the notice.
     pwmFailure=true;
-    updateHaptics(5240);
+    updateHaptics(17080);
     assert(!motorsReady && !motorsArmed);
     assert(mockDuty[2]==0 && mockDuty[3]==0);
     std::cout << "Alert, freshness, rollover, servo, echo, motor-test and PWM-failure checks passed\n";

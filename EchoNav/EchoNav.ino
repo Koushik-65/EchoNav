@@ -31,6 +31,7 @@ Range sonar[3], frontTof;
 VL53L1X tof;
 bool tofReady = false, servoReady = false, motorsReady = false;
 bool motorsArmed = false;
+bool resetUnknownNotice = true;
 uint8_t scanStep = 0;
 uint32_t movedAt = 0, lastTofPoll = 0, lastReport = 0;
 int testMotor = -1;
@@ -263,17 +264,39 @@ void updateHaptics(uint32_t now) {
   const Alert levels[] = {sideAlert(LEFT, now), sideAlert(RIGHT, now)};
   static Alert previous[] = {UNKNOWN, UNKNOWN};
   static uint32_t started[] = {0, 0};
+  static bool notified[] = {false, false};
+  static bool noticeActive[] = {false, false};
+  static uint32_t noticeStarted[] = {0, 0};
+  if (!motorsArmed) resetUnknownNotice = true;
+  if (resetUnknownNotice) {
+    for (int i = 0; i < 2; ++i) {
+      previous[i] = levels[i];
+      started[i] = now;
+      notified[i] = noticeActive[i] = false;
+    }
+    resetUnknownNotice = !motorsArmed;
+  }
   int values[2] = {0, 0};
   for (int i = 0; i < 2; ++i) {
     if (levels[i] != previous[i]) {
       previous[i] = levels[i];
       started[i] = now;
+      noticeActive[i] = false;
     }
     const uint32_t elapsed = now - started[i];
     bool on = false;
     if (levels[i] == UNKNOWN) {
-      const uint32_t phase = elapsed % 1800;
-      on = phase < 80 || (phase >= 160 && phase < 240);
+      // Notify once per side per enable session, after 1 second unknown.
+      // Keep reporting UNKNOWN even after this brief notification finishes.
+      if (motorsArmed && !notified[i] && elapsed >= 1000) {
+        notified[i] = noticeActive[i] = true;
+        noticeStarted[i] = now;
+      }
+      if (noticeActive[i]) {
+        const uint32_t phase = now - noticeStarted[i];
+        if (phase >= 240) noticeActive[i] = false;
+        else on = phase < 80 || phase >= 160;
+      }
     } else if (levels[i] != QUIET) {
       const uint32_t period = levels[i] == URGENT ? 170 : 410;
       on = elapsed % period < 65;
@@ -289,11 +312,13 @@ void handleCommands() {
     int command = Serial.read();
     if (command >= 'A' && command <= 'Z') command += 'a' - 'A';
     if (command == 'x') {
+      resetUnknownNotice = true;
       motorsArmed = false;
       testMotor = -1;
       writeMotors(0, 0);
       Serial.println("Motors stopped.");
     } else if (command == 'm' && motorsReady) {
+      if (!motorsArmed) resetUnknownNotice = true;
       testMotor = -1;
       motorsArmed = true;
       Serial.println("Obstacle and unknown-reading alerts enabled.");
@@ -303,6 +328,7 @@ void handleCommands() {
         continue;
       }
       motorsArmed = false;
+      resetUnknownNotice = true;
       writeMotors(0, 0);
       if (!motorsReady) continue;
       testMotor = command - '1';

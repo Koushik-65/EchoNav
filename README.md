@@ -7,7 +7,7 @@ EchoNav is a student prototype for detecting nearby obstacles and providing dire
 ## Files
 
 - [Complete Arduino sketch](EchoNav/EchoNav.ino)
-- [Hardware pinout and software requirements PDF](docs/EchoNav_Hardware_Pinout_and_Software_Requirements.pdf)
+- [Hardware pinout reference](docs/EchoNav_Hardware_Pinout_and_Software_Requirements.pdf) (earlier handoff; use this README for current alert behavior)
 - [Firmware logic regression tests](tests/test_logic.py)
 
 ## Current build
@@ -35,7 +35,7 @@ All grounds are common. The existing bench setup powers the Plus sonar and ToF b
 
 The original motor supply was ESP32 5V → AMS1117-3.3 VIN, regulator OUT → driver VCC. The latest temporary test bypassed that regulator and used ESP32 3V3 → driver VCC, with regulator OUT disconnected from that rail. Use only one source. These are nominal 3 V motors; their allowable voltage, starting current and the supply under load still need hardware verification. PWM does not reduce pulse peak voltage. Never connect the motors directly to 5 V.
 
-The user added driver VCC → EEP. The hardware team must trace this breakout's EEP to nSLEEP and verify HIGH. J1 pad routing and ULT routing are unverified; do not bridge solder pads based on a different breakout's diagram.
+The bench setup includes driver VCC → EEP. The hardware team must trace this breakout's EEP to nSLEEP and verify HIGH. J1 pad routing and ULT routing are unverified; do not bridge solder pads based on a different breakout's diagram.
 
 The onboard camera uses its existing connector. Leave the microSD socket empty: GPIOs 38–40 are already assigned to sensors.
 
@@ -67,13 +67,13 @@ Motor alerts start disabled after reset. Individual tests disable automatic aler
 - Forward warnings affect both motors; side warnings affect the corresponding motor.
 - Warning pulses: 65 ms every 410 ms. Urgent pulses: 65 ms every 170 ms.
 - ToF readings expire after 500 ms; sonar after 2.6 seconds. A recent warning can persist briefly after an invalid reading.
-- Without a recent warning, a side becomes **UNKNOWN** unless forward coverage and that side's sonar reading are fresh and valid. With alerts enabled, UNKNOWN produces two 80 ms pulses separated by 80 ms, repeating every 1.8 seconds.
+- Without a recent warning, a side becomes **UNKNOWN** unless forward coverage and that side's sonar reading are fresh and valid. After one continuous second of UNKNOWN, that side produces one double-pulse (80 ms on, 80 ms off, 80 ms on) per alert-enable session. UNKNOWN remains visible in Serial Monitor. Send x then m to rearm this notification.
 
 ECHO is captured using interrupts with a 27 ms timeout. Motor tests and servo updates continue while awaiting echoes. PWM configuration/write failures are reported; motor write failure disables alerts. Camera approach events are retained until the next report. Camera motion estimates cannot distinguish all body motion or lighting effects from object motion.
 
 ## Verification and remaining hardware work
 
-This revision compiled for `esp32:esp32:esp32s3`, using core 3.3.0 and VL53L1X 1.3.1: 426,463 bytes flash and 43,560 bytes global RAM. Host regression tests passed thresholds, hysteresis, stale readings, timer rollover, servo easing, echo completion/timeout, motor test shutoff, stop commands and PWM failure handling.
+This revision compiled for `esp32:esp32:esp32s3`, using core 3.3.0 and VL53L1X 1.3.1: 426,599 bytes flash and 43,584 bytes global RAM. Host regression tests passed thresholds, hysteresis, stale readings, timer rollover, servo easing, echo completion/timeout, motor test shutoff, stop commands and PWM failure handling.
 
 Run the logic checks with Python 3 and g++ available:
 
@@ -89,7 +89,7 @@ arduino-cli compile --fqbn esp32:esp32:esp32s3 --warnings all EchoNav
 
 Previous firmware produced working ToF/sonar readings, servo movement and camera status on the prototype. **The new revision still needs physical upload and testing. Neither vibration motor has yet been observed working.**
 
-The user reports short header tails inserted into the breadboard, suggesting inadequate contact. This is an unconfirmed cause. A hardware teammate must check header seating, continuity, solder joints, driver enable, PWM inputs and the supply/output voltages under load. Disconnecting the servo, adding VCC-to-EEP and bypassing the regulator did not resolve the fault. Follow the PDF's acceptance checklist before wearable testing.
+Assembly inspection reportedly found short header tails inserted into the breadboard, suggesting inadequate contact. This is an unconfirmed cause. A hardware teammate must check header seating, continuity, solder joints, driver enable, PWM inputs and the supply/output voltages under load. Disconnecting the servo, adding VCC-to-EEP and bypassing the regulator did not resolve the fault. Follow the PDF's acceptance checklist before wearable testing.
 
 ## Project goals
 
