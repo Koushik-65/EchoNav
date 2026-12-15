@@ -101,7 +101,3 @@ Assembly inspection reportedly found short header tails inserted into the breadb
 ## Team
 
 Developed by the EchoNav project team.
-
-## Prototype limitation
-
-EchoNav is experimental and must not be relied on as the sole mobility aid. Quiet motors or a camera message do not establish a clear path.
